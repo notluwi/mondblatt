@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.anthropic.com; img-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Mondblatt</title>
+<meta name="description" content="Chinesischer Mondkalender zum Abreißen">
+<meta name="theme-color" content="#ECECEE" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F0F11" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mondblatt">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="app.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main>
+  <section id="heute" aria-label="Heute">
+    <div class="block">
+      <div class="stapel" aria-hidden="true"></div>
+      <button class="jetzt" type="button"></button>
+      <div class="stummel" aria-hidden="true"></div>
+      <button class="alt" type="button" hidden><span class="ersatz"></span><canvas hidden></canvas></button>
+      <div class="band" aria-hidden="true"></div>
+    </div>
+  </section>
+
+  <section id="kalender" aria-label="Kalender" hidden>
+    <header class="kopf">
+      <h1><span id="monat"></span> <span id="jahr"></span></h1>
+      <button id="zuHeute" class="wort" type="button">Heute</button>
+      <button id="zurueck" class="zeichen" type="button" aria-label="Voriger Monat"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button id="vor" class="zeichen" type="button" aria-label="Nächster Monat"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    </header>
+    <label class="filter"><span id="filtertext"></span><svg viewBox="0 0 24 24"><path d="M8 9l4-4 4 4M8 15l4 4 4-4"/></svg>
+      <select id="filter" aria-label="Günstige Tage zeigen für"></select></label>
+    <div class="wochentage" aria-hidden="true"><span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span></div>
+    <div id="raster"><div id="streifen"></div></div>
+    <article id="uebersicht" class="karte" aria-live="polite"></article>
+  </section>
+
+  <section id="orakel" aria-label="Orakel" hidden>
+    <header class="kopf">
+      <h1>Orakel</h1>
+      <button id="neu" class="zeichen" type="button" aria-label="Neues Gespräch" hidden><svg viewBox="0 0 24 24"><path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6M18.5 3.5l2 2L12 14l-3 1 1-3z"/></svg></button>
+      <button id="zuEinstellungen" class="zeichen" type="button" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
+    </header>
+    <div id="gespraech" aria-live="polite"></div>
+    <form id="eingabe" class="glas">
+      <textarea id="frage" rows="1" maxlength="400" placeholder="Vorhaben und Zeitraum" aria-label="Frage an das Orakel" enterkeyhint="send"></textarea>
+      <button type="submit" aria-label="Orakel fragen" disabled><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+    </form>
+  </section>
+</main>
+
+<nav class="glas" aria-label="Bereiche">
+  <button type="button" data-ziel="heute"><svg viewBox="0 0 24 24"><path d="M5 5h14M6.500 5v13a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2V5M10 10.500h2.500V16"/></svg>Heute</button>
+  <button type="button" data-ziel="kalender"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.500"/><path d="M4 10h16M8.500 3v4M15.500 3v4"/></svg>Kalender</button>
+  <button type="button" data-ziel="orakel"><svg viewBox="0 0 24 24"><path d="M5 5h14a1.500 1.500 0 0 1 1.500 1.500v9A1.500 1.500 0 0 1 19 17h-7l-4.500 3.500V17H5a1.500 1.500 0 0 1-1.500-1.500v-9A1.500 1.500 0 0 1 5 5zM8 9.500h8M8 12.500h5"/></svg>Orakel</button>
+</nav>
+
+<dialog id="details" aria-label="Einzelheiten"><button class="zeichen zu" type="button" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="inhalt" tabindex="-1" autofocus></div></dialog>
+
+<dialog id="einstellungen" aria-label="Einstellungen">
+  <button class="zeichen zu" type="button" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <div class="inhalt" tabindex="-1" autofocus>
+    <h2>Einstellungen</h2>
+    <label class="feld" for="tier">Dein Tierkreiszeichen</label>
+    <select id="tier"></select>
+    <p class="klein">Tage, die gegen dein Zeichen stehen, gelten für dich als ungünstig. Bist du im Januar oder Februar geboren, zählt vor dem chinesischen Neujahr noch das Zeichen des Vorjahres.</p>
+    <form id="schluesselform">
+      <label class="feld" for="schluessel">Claude-Schlüssel</label>
+      <div class="reihe"><input id="schluessel" type="password" placeholder="sk-ant-…" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="knopf" type="submit"></button></div>
+      <p id="schluesselstand" class="klein" role="status"></p>
+    </form>
+    <p class="klein">Ohne Schlüssel erkennt das Orakel dein Vorhaben an Stichworten, alles bleibt auf diesem Gerät. Mit einem Schlüssel aus der Claude Console versteht es freie Fragen. Sie gehen dann an Anthropic und kosten dort Guthaben. Der Schlüssel liegt unverschlüsselt im Speicher dieses Browsers. Nimm einen eigenen mit niedrigem Ausgabenlimit.</p>
+    <p class="klein">Mondkalender, Solarabschnitte und Tagesarten sind nach den überlieferten Regeln berechnet. Gedruckte Almanache nutzen teils weitere Regeln und können abweichen.</p>
+  </div>
+</dialog>
+<noscript>Mondblatt braucht JavaScript.</noscript>
+</body>
+</html>
