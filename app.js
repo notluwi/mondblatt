@@ -3,7 +3,7 @@ import { VORHABEN, TIERE, almanach, bewerte, datum, heute, jahrDes, jdn, lang } 
 import { ABSCHNITTE } from "./begriffe.js";
 import { mondbild } from "./blatt.js";
 import { starteHeute } from "./heute.js";
-import { Orakelfehler, beantworte, ueberschrift } from "./orakel.js";
+import { GEHOERT_DAZU, Orakelfehler, beantworte, rangliste, ueberschrift } from "./orakel.js";
 
 const $ = id => document.getElementById(id);
 const sicher = t => String(t).replace(/[&<>"']/g, z => `&#${z.charCodeAt(0)};`);
@@ -188,6 +188,11 @@ function eintragHtml(e) {
     s += `<p class="antwort">${sicher(e.text)}</p>`;
     if (b.gefragt && b.vorschlaege.length) s += `<p class="leise">Besser in der Nähe</p>${blaetter(b.vorschlaege, b.vorhaben)}`;
     s += `<p class="quelle">${e.quelle ? `Frage gedeutet von ${e.quelle}, Tage berechnet` : "Ohne KI gelesen, Tage berechnet"}</p>`;
+    if (!e.quelle) s += '<button class="knopf" type="button" data-tu="zuordnen">Anders zuordnen</button>';
+  }
+  if (e.zustand === "auswahl") {
+    s += `<h3>Was trifft es am ehesten?</h3><div class="beispiele wahl">${(e.alle ? e.wahl : e.wahl.slice(0, 4)).map(v => `<button type="button" data-waehle="${v}">${VORHABEN[v].name}<span class="leise">${GEHOERT_DAZU[v]}</span></button>`).join("")}</div>`;
+    if (!e.alle) s += '<button class="knopf" type="button" data-tu="alle">Alle Vorhaben</button>';
   }
   if (e.zustand === "fehler") s += `<p>${sicher(e.fehler.message)}</p><div class="knoepfe">${e.fehler.einstellungen ? '<button class="knopf" type="button" data-tu="einstellungen">Einstellungen</button>' : ""}<button class="knopf" type="button" data-tu="nochmal">Noch einmal</button></div>`;
   return s;
@@ -198,7 +203,7 @@ function zeichneGespraech(neu) {
   if (!eintraege.length) {
     g.innerHTML = `<h2>Was hast du vor?</h2><div class="beispiele">${BEISPIELE.map(b => `<button type="button" data-frage="${b}">${b}</button>`).join("")}</div>`;
   } else {
-    if (g.querySelector(".beispiele")) g.innerHTML = "";
+    if (g.querySelector(":scope > .beispiele")) g.innerHTML = "";
     // Nur Geändertes neu zeichnen, damit nichts springt.
     for (const e of eintraege) {
       let k = g.querySelector(`[data-nr="${e.nr}"]`);
@@ -218,12 +223,16 @@ function zeichneGespraech(neu) {
 async function frage(text) {
   text = text.trim();
   if (!text || beschaeftigt()) return;
-  const zuvor = eintraege.findLast(e => e.befund)?.frage, e = { nr: ++nummer, frage: text, zustand: "liest" };
-  eintraege.push(e); abbruch = new AbortController();
+  const vorher = eintraege.findLast(e => e.befund), e = { nr: ++nummer, frage: text };
+  eintraege.push(e);
+  antworte(e, { zuvor: vorher?.frage, zuvorVorhaben: vorher?.befund.vorhaben }, true);
+}
+async function antworte(e, bezug, neu) {
+  e.zustand = "liest"; abbruch = new AbortController();
   const { signal } = abbruch;
-  zeichneGespraech(true);
+  zeichneGespraech(neu);
   try {
-    await beantworte(text, { zuvor, tier: tier(), schluessel: localStorage.getItem("claudeSchluessel"), signal, melde: x => { if (!signal.aborted) { Object.assign(e, x); zeichneGespraech(); } } });
+    await beantworte(e.frage, { ...bezug, tier: tier(), schluessel: localStorage.getItem("claudeSchluessel"), signal, melde: x => { if (!signal.aborted) { Object.assign(e, x); zeichneGespraech(); } } });
   } catch (f) {
     if (signal.aborted) return;
     if (!(f instanceof Orakelfehler)) console.error(f);
@@ -241,11 +250,14 @@ $("eingabe").addEventListener("submit", ev => { ev.preventDefault(); sende(); })
 $("gespraech").addEventListener("click", ev => {
   const k = ev.target.closest("button");
   if (!k) return;
+  const e = eintraege.find(x => String(x.nr) === k.closest(".eintrag")?.dataset.nr);
   if (k.dataset.frage) frage(k.dataset.frage);
+  else if (k.dataset.waehle) { if (!beschaeftigt()) antworte(e, { gewaehlt: k.dataset.waehle }); }
+  else if (k.dataset.tu === "alle") { e.alle = true; zeichneGespraech(); }
+  else if (k.dataset.tu === "zuordnen") { Object.assign(e, { zustand: "auswahl", wahl: rangliste(e.frage, e.befund.vorhaben), alle: false, befund: null }); zeichneGespraech(); }
   else if (k.dataset.details) zeigeDetails(+k.dataset.details, k.dataset.vorhaben);
   else if (k.dataset.tu === "einstellungen") zeigeEinstellungen();
   else if (k.dataset.tu === "nochmal" && !beschaeftigt()) {
-    const nr = +k.closest(".eintrag").dataset.nr, e = eintraege.find(x => x.nr === nr);
     eintraege = eintraege.filter(x => x !== e); frage(e.frage);
   }
 });

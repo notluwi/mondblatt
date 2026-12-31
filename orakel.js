@@ -55,6 +55,9 @@ export function zeitangabe(frage, heute) {
 
 // Reihenfolge zählt: Genaueres steht vor Allgemeinem („Mietvertrag“ vor „mieten“, „Umzug“ vor „Zug“).
 const STICHWORTE = [
+  // Eindeutige Wörter zuerst: Eine Zahnreinigung ist kein Großputz, ein verstopfter Abfluss auch nicht.
+  ["arzt", /zahn|tattoo|tätowier|piercing|kastrier|sterilisier|tierarzt/],
+  ["reparieren", /abfluss|verstopf|klempner|installateur|elektriker|monteur|undicht|tropf|kaputt|defekt|werkstatt|\btüv\b|ölwechsel|reifen|inspektion|wartung/],
   ["heirat", /heirat|hochzeit|trauung|verlob|standesamt|ja-?wort|\behe(?!r)/],
   ["bestattung", /bestatt|beerdig|beisetz|begräb|urne/],
   ["streit", /klage|anwalt|gericht|rechtsstreit|prozess|widerspruch einlegen/],
@@ -73,17 +76,49 @@ const STICHWORTE = [
   ["pflanzen", /pflanz|säen|aussaat|garten|gärtner|beet|ernte/],
   ["reise", /reise|verreis|urlaub|flug|fliegen|ausflug|wander|abfahr|losfahr|wegfahr|trip/],
   ["handel", /kauf|verkauf|bestell|handel|invest|anschaff|shopp|versteiger/],
-  ["treffen", /treffen|date\b|verabred|feier|party|fest\b|geburtstag|besuch|einlad|essen gehen|grillen/],
+  ["treffen", /treffen|date\b|verabred|feier|party|fest\b|geburtstag|besuch|einlad|\blad(e|en)\b.*\bein\b|essen gehen|grillen/],
 ];
+// Lockere Hinweise für die Auswahl, wenn kein Stichwort passt. Der erste Treffer zählt am meisten.
+const NAHE = [
+  [/rauch|alkohol|aufhör|aufzuhör|abgewöhn|verzicht|fasten|löschen|loswerden|beend|absag/, ["abriss", "arzt", "lernen"]],
+  [/gehalt|chef|kolleg|arbeit|büro|meeting|präsentation|projekt|karriere/, ["job", "vertrag", "treffen"]],
+  [/geld|bank|kredit|konto|steuer|spar|aktie|miete|versicher|antrag|amt\b|behörde/, ["vertrag", "handel", "streit"]],
+  [/hund|katze|tier|welpe/, ["arzt", "handel", "treffen"]],
+  [/schmerz|krank|gesund|körper|abnehm|blut|auge|rücken|psych/, ["arzt", "lernen", "abriss"]],
+  [/auto|fahrrad|motorrad|maschine|gerät|handy|computer|laptop|heizung|dach|rohr|fenster|tür/, ["reparieren", "handel", "putzen"]],
+  [/küche|bad\b|wohnung|haus|zimmer|keller|möbel|regal|schrank|aufbau|montier|install/, ["bauen", "reparieren", "putzen"]],
+  [/baum|blume|rasen|hecke|balkon/, ["pflanzen", "abriss", "andacht"]],
+  [/weihnacht|ostern|silvester|neujahr|deko|schmück|aufstell/, ["andacht", "treffen", "putzen"]],
+  [/eltern|freund|familie|kinder|gespräch|reden|sprechen|anruf|entschuldig|versöhn|liebe|antrag machen/, ["treffen", "vertrag", "andacht"]],
+  [/schreib|lesen|buch|sprache|instrument|üben|anfang|anzufang|beginn|start/, ["lernen", "eroeffnung", "job"]],
+  [/veröffentlich|website|webseite|online|kanal|produkt|kunde/, ["eroeffnung", "handel", "vertrag"]],
+  [/kosmetik|nägel|nagel|schön|färben|rasier|wimper/, ["haare", "arzt", "handel"]],
+];
+const HAEUFIG = ["reparieren", "treffen", "arzt", "handel"];
+/** Alle Vorhaben, die wahrscheinlichsten zuerst. */
+export function rangliste(frage, ohne = null) {
+  const punkte = {}, t = frage.toLowerCase();
+  HAEUFIG.forEach((v, i) => punkte[v] = (4 - i) / 10);
+  for (const [m, vs] of NAHE) if (m.test(t)) vs.forEach((v, i) => punkte[v] = (punkte[v] ?? 0) + 3 - i);
+  return Object.keys(VORHABEN).filter(v => v !== ohne).sort((a, b) => (punkte[b] ?? 0) - (punkte[a] ?? 0));
+}
+/** Was alles zu einem Vorhaben gehört, als Hilfe bei der Auswahl. */
+export const GEHOERT_DAZU = {
+  heirat: "Hochzeit, Verlobung", umzug: "Einzug, Auszug", reise: "Urlaub, Abfahrt, Ausflug", eroeffnung: "Gründen, starten, veröffentlichen",
+  vertrag: "Unterschrift, Bank, Versicherung", handel: "Einkauf, Verkauf, Anschaffung", bauen: "Umbauen, streichen, aufbauen", reparieren: "Reparatur, Handwerker, Werkstatt",
+  abriss: "Loswerden, beenden, aufhören", arzt: "Arzt, Tierarzt, Eingriff, Tattoo", haare: "Friseur, Pflege, Rasur", putzen: "Aufräumen, waschen",
+  lernen: "Kurs, Prüfung, neue Gewohnheit", job: "Neue Aufgabe, Chef, Gehalt", treffen: "Feier, Besuch, Gespräch", andacht: "Gedenken, Feste, Stille",
+  pflanzen: "Garten, Balkon", bestattung: "Beisetzung", streit: "Gericht, Klage, Widerspruch",
+};
 export const vorhabenAusText = t => STICHWORTE.find(([, m]) => m.test(t.toLowerCase()))?.[0] ?? null;
 
 export const Stichworte = {
   name: null,
-  async lies(frage, zuvor, heute) {
+  async lies(frage, zuvor, heute, _, zuvorVorhaben) {
     const z = zeitangabe(frage, heute);
     // „Und im März?“ meint das Vorhaben der vorigen Frage.
     const nachfrage = zuvor && /^\s*(und|oder|aber|dann|lieber|besser|geht|passt|im|am|in)(?!\p{L})/iu.test(frage) && (z.von !== heute || z.bis !== heute + 60 || z.nurWochenende);
-    const v = vorhabenAusText(frage) ?? (nachfrage ? vorhabenAusText(zuvor) : null);
+    const v = vorhabenAusText(frage) ?? (nachfrage ? zuvorVorhaben ?? vorhabenAusText(zuvor) : null);
     return { thema: v !== null, vorhaben: v, bezeichnung: "", von: iso(z.von), bis: iso(z.bis), nurWochenende: z.nurWochenende };
   },
   async erklaere(_, b) { return klartext(b); },
@@ -212,12 +247,14 @@ const Claude = schluessel => {
   };
 };
 
-/** Beantwortet eine Frage und meldet Zwischenstände über `melde`. */
-export async function beantworte(frage, { zuvor, tier, schluessel, signal, melde, heute = heutigerTag() }) {
-  const ki = schluessel ? Claude(schluessel) : Stichworte;
-  const b = befund(await ki.lies(frage, zuvor, heute, signal), heute, tier);
-  if (!b) throw new Orakelfehler(schluessel ? UNVERSTANDEN
-    : "Dieses Vorhaben erkenne ich ohne KI nicht. Nenne es einfacher, zum Beispiel „Umzug im März“, oder hinterlege in den Einstellungen einen Claude-Schlüssel.", !schluessel);
+/** Beantwortet eine Frage und meldet Zwischenstände über `melde`. `gewaehlt` ist das Vorhaben, das die Person selbst zugeordnet hat. */
+export async function beantworte(frage, { zuvor, zuvorVorhaben, gewaehlt, tier, schluessel, signal, melde, heute = heutigerTag() }) {
+  const ki = schluessel && !gewaehlt ? Claude(schluessel) : Stichworte;
+  const gelesen = await ki.lies(frage, zuvor, heute, signal, zuvorVorhaben);
+  if (gewaehlt) Object.assign(gelesen, { thema: true, vorhaben: gewaehlt });
+  const b = befund(gelesen, heute, tier);
+  if (!b && ki === Stichworte) return melde({ zustand: "auswahl", wahl: rangliste(frage) });
+  if (!b) throw new Orakelfehler(UNVERSTANDEN);
   melde({ befund: b, quelle: ki.name, zustand: "formuliert" });
   // Das Ergebnis steht schon fest. Fällt nur der Text aus, reichen die berechneten Gründe.
   let text;

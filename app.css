@@ -101,6 +101,9 @@ h1 { flex: 1; font-size: 28px; font-weight: 700; line-height: 1.15; white-space:
 #gespraech h2 { font-size: 22px; font-weight: 500; }
 .beispiele { background: var(--flaeche); border-radius: 22px; padding: 0 18px; margin-top: -8px; }
 .beispiele button { display: block; width: 100%; min-height: 54px; padding: 12px 0; text-align: left; font-size: 17px; }
+.wahl { margin-top: 0; }
+.wahl button { display: flex; flex-direction: column; gap: 2px; }
+.wahl .leise { font-size: 15px; }
 .beispiele button + button { border-top: 1px solid var(--linie); }
 .eintrag { display: grid; gap: 14px; align-content: start; font-size: 17px; scroll-margin-top: calc(env(safe-area-inset-top) + 12px); }
 .eintrag > * { min-width: 0; overflow-wrap: anywhere; }
